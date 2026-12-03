@@ -7,7 +7,7 @@
 // Local run:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
-import { copyFileSync, existsSync, statSync } from 'node:fs';
+import { copyFileSync, existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const source = new URL('./entry.png', import.meta.url);
@@ -23,6 +23,14 @@ if (size === 0) {
 }
 if (size > 1048576) {
   console.error(`entry.png is ${size} bytes, over the 1048576 byte gate limit`);
+}
+// The gate tells PNG from JPEG by first bytes; refuse anything else early
+// so a corrupt asset fails loudly here instead of silently at grading.
+const head = readFileSync(source).subarray(0, 3);
+const isJpeg = head[0] === 0xff && head[1] === 0xd8 && head[2] === 0xff;
+const isPng = head[0] === 0x89 && head[1] === 0x50 && head[2] === 0x4e;
+if (!isJpeg && !isPng) {
+  throw new Error('entry.png is neither JPEG nor PNG by its first bytes');
 }
 
 copyFileSync(source, target);
